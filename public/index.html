@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Advanced Todo App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body {
+            background-color: #121212;
+            color: #e5e5e5;
+            font-family: 'Inter', system-ui, sans-serif;
+        }
+
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        .input-dark {
+            background: #252525;
+            border: 1px solid #333;
+            color: white;
+            transition: all 0.2s;
+        }
+
+        .input-dark:focus {
+            outline: none;
+            border-color: #8b5cf6;
+            box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.25);
+        }
+
+        .checkbox-custom {
+            accent-color: #8b5cf6;
+            width: 1.2rem;
+            height: 1.2rem;
+        }
+
+        .priority-dot {
+            height: 10px;
+            width: 10px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 6px;
+        }
+
+        .priority-high {
+            background-color: #ef4444;
+            box-shadow: 0 0 8px #ef4444;
+        }
+
+        .priority-medium {
+            background-color: #f59e0b;
+            box-shadow: 0 0 8px #f59e0b;
+        }
+
+        .priority-low {
+            background-color: #10b981;
+            box-shadow: 0 0 8px #10b981;
+        }
+    </style>
+</head>
+
+<body class="min-h-screen py-12 px-4">
+    <div class="max-w-4xl mx-auto">
+        <header class="mb-12 text-center">
+            <h1
+                class="text-5xl font-extrabold bg-clip-text text-transparent bg-gradient-to-r from-violet-400 to-fuchsia-400 mb-3 tracking-tight">
+                Todo Master</h1>
+            <p class="text-gray-400 font-light">Efficient Task Management System</p>
+        </header>
+
+        <!-- Stats & Controls -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-4 mb-8">
+            <div class="glass p-5 rounded-xl text-center md:text-left">
+                <h3 class="text-gray-400 text-xs font-bold uppercase tracking-wider mb-1">Total Tasks</h3>
+                <p id="totalTasks" class="text-3xl font-bold text-violet-400">0</p>
+            </div>
+            <div class="glass p-5 rounded-xl col-span-3 flex items-center gap-3">
+                <div class="relative w-full">
+                    <i class="fas fa-search absolute left-4 top-1/2 transform -translate-y-1/2 text-gray-500"></i>
+                    <input type="text" id="searchInput" placeholder="Search tasks..."
+                        class="input-dark rounded-xl pl-10 pr-4 py-3 w-full">
+                </div>
+                <button onclick="fetchTodos()"
+                    class="p-3 bg-violet-600 hover:bg-violet-700 rounded-xl text-white transition-colors">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </div>
+
+        <!-- Add New Todo -->
+        <div class="glass rounded-2xl p-6 mb-10 shadow-lg shadow-black/20">
+            <h2 class="text-lg font-bold mb-4 flex items-center gap-2 text-gray-200">
+                <i class="fas fa-plus text-violet-400"></i> Create New Task
+            </h2>
+            <form id="addTodoForm" class="flex flex-col md:flex-row gap-3">
+                <input type="text" id="newTitle" placeholder="What needs to be done?" required
+                    class="input-dark rounded-xl px-4 py-3 flex-grow">
+                <select id="newPriority" class="input-dark rounded-xl px-4 py-3 w-full md:w-32 cursor-pointer">
+                    <option value="low">Low</option>
+                    <option value="medium" selected>Medium</option>
+                    <option value="high">High</option>
+                </select>
+                <button type="submit"
+                    class="bg-gradient-to-r from-violet-600 to-fuchsia-600 hover:from-violet-700 hover:to-fuchsia-700 text-white font-bold py-3 px-6 rounded-xl transition-all shadow-lg shadow-violet-500/20 whitespace-nowrap">
+                    Add Task
+                </button>
+            </form>
+        </div>
+
+        <!-- Filters -->
+        <div class="flex gap-4 mb-6 overflow-x-auto pb-2">
+            <button onclick="filterTodos('all')"
+                class="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/20 text-sm font-medium transition-colors ring-1 ring-white/10 active-filter"
+                data-filter="all">All</button>
+            <button onclick="filterTodos('pending')"
+                class="px-4 py-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white text-sm font-medium transition-colors ring-1 ring-white/5"
+                data-filter="pending">Pending</button>
+            <button onclick="filterTodos('completed')"
+                class="px-4 py-2 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white text-sm font-medium transition-colors ring-1 ring-white/5"
+                data-filter="completed">Completed</button>
+        </div>
+
+        <!-- Todo List -->
+        <div id="todoList" class="space-y-3">
+            <!-- Items injected here -->
+        </div>
+    </div>
+
+    <!-- Script -->
+    <script>
+        const API_URL = 'http://localhost:4000/api/todos';
+        const headers = { 'x-api-key': 'secret-key', 'Content-Type': 'application/json' };
+        let currentFilter = 'all';
+
+        window.addEventListener('DOMContentLoaded', fetchTodos);
+
+        async function fetchTodos() {
+            const search = document.getElementById('searchInput').value;
+            let url = API_URL + '?dummy=1'; // Basic query param
+            
+            if (search) url += `&search=${encodeURIComponent(search)}`;
+            if (currentFilter === 'pending') url += '&isCompleted=false';
+            if (currentFilter === 'completed') url += '&isCompleted=true';
+
+            try {
+                const res = await fetch(url, { headers });
+                const json = await res.json();
+                renderTodos(json.data || []);
+                document.getElementById('totalTasks').innerText = json.total || 0;
+            } catch (err) {
+                console.error(err);
+                document.getElementById('todoList').innerHTML = `<div class="text-red-400 text-center">Error loading tasks. Check server.</div>`;
+            }
+        }
+
+        function renderTodos(todos) {
+            const list = document.getElementById('todoList');
+            list.innerHTML = '';
+            
+            if (todos.length === 0) {
+                list.innerHTML = `<div class="text-center text-gray-600 py-12 flex flex-col items-center">
+                    <i class="fas fa-check-circle text-4xl mb-3 opacity-20"></i>
+                    <p>No tasks found.</p>
+                </div>`;
+                return;
+            }
+
+            todos.forEach(todo => {
+                const el = document.createElement('div');
+                el.className = `glass p-4 rounded-xl flex items-center gap-4 group transition-all border-l-4 ${getBorderColor(todo.priority)}`;
+                
+                el.innerHTML = `
+                    <div class="flex items-center">
+                        <input type="checkbox" ${todo.isCompleted ? 'checked' : ''} 
+                            onchange="toggleComplete('${todo.id}', this.checked)"
+                            class="checkbox-custom cursor-pointer rounded-md border-gray-600 bg-gray-800">
+                    </div>
+                    
+                    <div class="flex-grow ${todo.isCompleted ? 'opacity-50 line-through' : ''}">
+                        <h4 class="text-base font-medium text-white">${todo.title}</h4>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-xs text-gray-500 uppercase tracking-widest font-bold">${todo.priority}</span>
+                            <span class="text-xs text-gray-600">• ${new Date(todo.createdAt).toLocaleDateString()}</span>
+                        </div>
+                    </div>
+
+                    <div class="flex gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <button onclick="deleteTodo('${todo.id}')" class="p-2 text-gray-400 hover:text-red-400 transition-colors">
+                            <i class="fas fa-trash-alt"></i>
+                        </button>
+                    </div>
+                `;
+                list.appendChild(el);
+            });
+        }
+
+        function getBorderColor(priority) {
+            if (priority === 'high') return 'border-l-red-500';
+            if (priority === 'medium') return 'border-l-amber-500';
+            return 'border-l-emerald-500';
+        }
+
+        async function toggleComplete(id, isCompleted) {
+            await fetch(`${API_URL}/${id}`, {
+                method: 'PUT',
+                headers,
+                body: JSON.stringify({ isCompleted })
+            });
+            fetchTodos();
+        }
+
+        async function deleteTodo(id) {
+            console.log('Attempting to delete todo:', id);
+            try {
+                const res = await fetch(`${API_URL}/${id}`, { method: 'DELETE', headers });
+                if (!res.ok) throw new Error('Failed to delete');
+                console.log('Delete successful');
+                fetchTodos();
+            } catch (err) {
+                console.error('Error deleting todo:', err);
+                alert('Failed to delete task');
+            }
+        }
+
+        document.getElementById('addTodoForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const title = document.getElementById('newTitle').value;
+            const priority = document.getElementById('newPriority').value;
+            
+            await fetch(API_URL, {
+                method: 'POST',
+                headers,
+                body: JSON.stringify({ title, priority })
+            });
+
+            document.getElementById('newTitle').value = '';
+            fetchTodos();
+        });
+
+        function filterTodos(type) {
+            currentFilter = type;
+            // Update UI tabs
+            document.querySelectorAll('[data-filter]').forEach(btn => {
+                btn.className = btn.className.replace('bg-white/10 text-white', 'text-gray-400'); // Reset roughly
+                if(btn.dataset.filter === type) {
+                    btn.classList.add('bg-white/10', 'text-white');
+                    btn.classList.remove('text-gray-400');
+                } else {
+                    btn.classList.remove('bg-white/10', 'text-white');
+                    btn.classList.add('text-gray-400');
+                }
+            });
+            fetchTodos();
+        }
+
+        // Add search debounce
+        let timeout = null;
+        document.getElementById('searchInput').addEventListener('input', (e) => {
+            clearTimeout(timeout);
+            timeout = setTimeout(fetchTodos, 300);
+        });
+    </script>
+</body>
+
+</html>
